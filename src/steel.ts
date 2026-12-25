@@ -216,7 +216,10 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
   })
 }
 
-export function containerGeometry(length = CONTAINER_LENGTH): THREE.BufferGeometry {
+export function containerGeometry(
+  length = CONTAINER_LENGTH,
+  detailed = true,
+): THREE.BufferGeometry {
   const build = new Build()
   const width = 2.438
   const height = CONTAINER_HEIGHT
@@ -234,7 +237,7 @@ export function containerGeometry(length = CONTAINER_LENGTH): THREE.BufferGeomet
     pitch: number,
     flip: boolean,
   ) => {
-    const waves = Math.round((to - from) / pitch)
+    const waves = Math.round((to - from) / (detailed ? pitch : pitch * 2))
     const stride = (to - from) / waves
     const line: [number, number][] = []
     for (let i = 0; i < waves; i++) {
@@ -322,6 +325,7 @@ export function containerGeometry(length = CONTAINER_LENGTH): THREE.BufferGeomet
         build.box([0.18, 0.12, 0.19], [x * (side - 0.088), y, z * (half - 0.092)], 0xb8b8b8)
     }
     build.box([1.06, height - 0.36, 0.05], [x * 0.55, height / 2, half - 0.05], white)
+    if (!detailed) continue
     for (const bar of [0.24, 0.82]) {
       build.tube(
         [x * bar, 0.12, half + 0.005],

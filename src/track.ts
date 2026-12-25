@@ -36,7 +36,7 @@ export const LANES: readonly Lane[] = [-1, 0, 1]
 const ZONES: readonly Zone[] = ['yard', 'quay', 'shed', 'causeway']
 
 export const zoneAt = (index: number): Zone =>
-  ZONES[Math.floor(index / ZONE_CHUNKS) % ZONES.length] ?? 'yard'
+  ZONES[Math.floor(Math.max(0, index) / ZONE_CHUNKS) % ZONES.length] ?? 'yard'
 
 export const isNight = (index: number): boolean =>
   Math.floor((index + ZONE_CHUNKS * 1.5) / (ZONE_CHUNKS * 4)) % 2 === 1
@@ -73,7 +73,7 @@ export function buildChunk(seed: number, index: number): Chunk {
   const roll = random(Math.imul(seed ^ 0x9e3779b9, 31) + Math.imul(index + 1, 0x85ebca6b))
   const start = index * CHUNK_LENGTH
   const chunk: Chunk = { index, zone: zoneAt(index), start, obstacles: [], pickups: [] }
-  if (index === 0) return chunk
+  if (index <= 0) return chunk
 
   const difficulty = Math.min(1, index / 40)
   const add = (kind: ObstacleKind, lane: Lane, at: number, length: number) =>

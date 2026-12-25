@@ -5,7 +5,7 @@
   "license": "MIT",
   "homepage": "https://surfers.pulkit.page",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3010 --strictPort",
+    "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 3011 --strictPort",
     "check": "tsc --noEmit",
@@ -14,6 +14,7 @@
     "test": "bun test --parallel=4 src"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.0",
     "meshoptimizer": "^1.3.0",
     "n8ao": "^2.1.2",
     "postprocessing": "^6.39.6",

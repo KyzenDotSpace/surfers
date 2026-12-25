@@ -24,7 +24,7 @@ export interface Sky {
 const hazeDusk = new THREE.Color(0.34, 0.36, 0.41)
 const hazeNight = new THREE.Color(0.018, 0.026, 0.04)
 const hazeShed = new THREE.Color(0.07, 0.055, 0.04)
-const glowDusk = new THREE.Color(1.7, 0.8, 0.34)
+const glowDusk = new THREE.Color(1.25, 0.66, 0.32)
 const glowNight = new THREE.Color(0.02, 0.035, 0.05)
 
 export async function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Promise<Sky> {

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b0f13" />
+    <meta name="description" content="An endless run through a storm-soaked container port." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Surfers</title>
+  </head>
+  <body data-screen="loading">
+    <canvas id="view"></canvas>
+    <div id="score"><b id="nuts">0</b><span id="metres">0 m</span></div>
+    <div id="status" aria-live="polite"></div>
+    <button id="pause" type="button" aria-label="Pause">II</button>
+    <main id="panel">
+      <h1 id="title">Surfers</h1>
+      <p id="line">Loading the port</p>
+      <button id="go" type="button" disabled>Run</button>
+      <p id="keys">Arrow keys or swipe to move, jump and slide</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

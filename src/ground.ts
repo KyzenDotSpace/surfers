@@ -45,13 +45,11 @@ export class Reflection {
       .multiply(camera.matrixWorldInverse)
     camera.projectionMatrix.copy(eye.projectionMatrix)
     camera.projectionMatrixInverse.copy(eye.projectionMatrixInverse)
-    const shadows = renderer.shadowMap.autoUpdate
-    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
     renderer.setRenderTarget(this.target)
     renderer.clear()
     renderer.render(scene, camera)
     renderer.setRenderTarget(null)
-    renderer.shadowMap.autoUpdate = shadows
   }
 }
 
@@ -68,9 +66,8 @@ export function createGroundMaterial(reflection: Reflection) {
     shader.uniforms.uMirrorMatrix = reflection.matrix
     shader.fragmentShader = shader.fragmentShader
       .replace(
-        '#include <common>',
-        `#include <common>
-        uniform sampler2D uMirror;
+        'void main() {',
+        `uniform sampler2D uMirror;
         uniform mat4 uMirrorMatrix;
         float puddle;
         float damp;
@@ -84,7 +81,8 @@ export function createGroundMaterial(reflection: Reflection) {
           float reach = length(offset);
           float ring = sin((reach - age * 0.42) * 52.0) * smoothstep(0.07, 0.0, abs(reach - age * 0.42));
           return offset / max(reach, 0.01) * ring * (1.0 - age);
-        }`,
+        }
+        void main() {`,
       )
       .replace(
         '#include <map_fragment>',
@@ -142,6 +140,11 @@ export function createGroundMaterial(reflection: Reflection) {
         mirrored += textureLod(uMirror, mirrorUv + vec2(0.0, spread * 2.2), blur).rgb * 0.1;
         mirrored += textureLod(uMirror, mirrorUv - vec2(0.0, spread * 2.2), blur).rgb * 0.1;
         radiance = mirrored;`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `outgoingLight = min(outgoingLight, vec3(3.5));
+        #include <opaque_fragment>`,
       )
   })
 }

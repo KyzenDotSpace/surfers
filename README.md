@@ -1,7 +1,7 @@
-# Gantry
+# Surfers
 
 A photoreal endless runner set in a storm-soaked container port, running in the browser at
-[gantry.pulkit.page](https://gantry.pulkit.page).
+[surfers.pulkit.page](https://surfers.pulkit.page).
 
 You are a dock courier with one ship left to catch. Vault the barriers, slide under the lifting
 beams, run along the container roofs, dodge the driverless carriers and pick up brass hex nuts.

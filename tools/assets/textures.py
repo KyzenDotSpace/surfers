@@ -9,6 +9,7 @@ target = Path(sys.argv[2])
 target.mkdir(parents=True, exist_ok=True)
 
 SKIES = {"dusk": "industrial_sunset_puresky", "night": "qwantani_night_puresky"}
+SUN_COLUMN = 0.2979
 SURFACES = {
     "steel": ("container_side", 1024),
     "peeling": ("rusty_painted_metal", 1024),
@@ -35,6 +36,8 @@ for name, sky in SKIES.items():
         f"{name}: brightest u={column / width:.4f} elevation={90 - 180 * row / height:.2f} "
         f"peak={luma.max():.1f} mean={luma[: height // 2].mean():.4f}"
     )
+    shift = int(round((SUN_COLUMN - column / width) * width))
+    hdr = np.roll(hdr, shift, axis=1)
     light = cv2.resize(hdr, (512, 256), interpolation=cv2.INTER_AREA)
     cv2.imwrite(str(target / f"{name}.hdr"), light)
     exposure = 0.35 / np.median(luma[: height // 2])

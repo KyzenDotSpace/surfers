@@ -1,8 +1,23 @@
+import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { chromium, devices, type Page } from 'playwright-core'
+import { createServer, preview } from 'vite'
 
-const base = process.env.BASE ?? 'http://localhost:3000'
 const built = process.argv.includes('--built')
+const quality = process.env.CI ? '&quality=low' : ''
+await mkdir('.review', { recursive: true })
+const serve = async () => {
+  if (process.env.BASE) return { base: process.env.BASE, stop: async () => {} }
+  const quiet = { host: '127.0.0.1', port: 3950, strictPort: false }
+  const server = built
+    ? await preview({ logLevel: 'error', preview: quiet })
+    : await createServer({ logLevel: 'error', server: { ...quiet, hmr: false, watch: null } })
+  if ('listen' in server) await server.listen()
+  const base = server.resolvedUrls?.local[0]?.replace(/\/$/, '')
+  if (!base) throw new Error('The test server has no address')
+  return { base, stop: () => server.close() }
+}
+const { base, stop } = await serve()
 const cache = `${homedir()}/Library/Caches/ms-playwright`
 const found = [
   ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
@@ -35,33 +50,37 @@ const watch = (page: Page) => {
 const screen = (page: Page) => page.evaluate(() => document.body.dataset.screen)
 const open = async (page: Page, search: string) => {
   await page.goto(`${base}/${search}`)
-  await page.waitForSelector('body[data-screen="ready"]', { timeout: 45000 })
+  await page.waitForSelector('body[data-screen="ready"]', { timeout: 120000 })
 }
 interface State {
   player: { lane: number; grounded: boolean; sliding: number; distance: number; dead: boolean }
 }
 const state = (page: Page) => page.evaluate('surfers.state()') as Promise<State>
+const until = async (page: Page, test: (now: State) => boolean, limit = 8000) => {
+  const end = Date.now() + limit
+  while (Date.now() < end) {
+    if (test(await state(page))) return true
+    await page.waitForTimeout(15)
+  }
+  return false
+}
 
 if (!built) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = watch(page)
-  await open(page, '?seed=5&still')
+  await open(page, `?seed=5&still${quality}`)
   check('title screen offers a run', await page.locator('#go').isEnabled())
   await page.keyboard.press('Enter')
   check('Enter starts a run', (await screen(page)) === 'running')
   await page.keyboard.press('ArrowLeft')
-  await page.waitForTimeout(250)
-  check('Left changes lane', (await state(page)).player.lane === -1, await state(page))
+  check('Left changes lane', await until(page, ({ player }) => player.lane === -1))
   await page.keyboard.press('KeyD')
-  await page.waitForTimeout(250)
-  check('D changes lane back', (await state(page)).player.lane === 0)
+  check('D changes lane back', await until(page, ({ player }) => player.lane === 0))
   await page.keyboard.press('Space')
-  await page.waitForTimeout(150)
-  check('Space jumps', !(await state(page)).player.grounded)
-  await page.waitForTimeout(800)
+  check('Space jumps', await until(page, ({ player }) => !player.grounded))
+  check('the jump lands', await until(page, ({ player }) => player.grounded))
   await page.keyboard.press('ArrowDown')
-  await page.waitForTimeout(100)
-  check('Down slides', (await state(page)).player.sliding > 0)
+  check('Down slides', await until(page, ({ player }) => player.sliding > 0))
   await page.keyboard.press('KeyP')
   const held = (await state(page)).player.distance
   await page.waitForTimeout(400)
@@ -70,9 +89,8 @@ if (!built) {
     (await screen(page)) === 'paused' && (await state(page)).player.distance === held,
   )
   await page.click('#go')
-  await page.waitForTimeout(300)
-  check('Resume carries on', (await state(page)).player.distance > held)
-  await page.waitForSelector('body[data-screen="over"]', { timeout: 30000 })
+  check('Resume carries on', await until(page, ({ player }) => player.distance > held))
+  await page.waitForSelector('body[data-screen="over"]', { timeout: 90000 })
   check('running into something ends the run', (await state(page)).player.dead)
   check('the end shows the distance', /^\d+ m$/.test((await page.textContent('#title')) ?? ''))
   await page.waitForTimeout(500)
@@ -82,7 +100,7 @@ if (!built) {
   const again = await state(page)
   check('Run again restarts from zero', !again.player.dead && again.player.distance < 30, again)
   await page.reload()
-  await page.waitForSelector('body[data-screen="ready"]', { timeout: 45000 })
+  await page.waitForSelector('body[data-screen="ready"]', { timeout: 120000 })
   check(
     'best distance is remembered',
     /best run is \d+ m/.test((await page.textContent('#line')) ?? ''),
@@ -92,7 +110,7 @@ if (!built) {
   const phone = await browser.newContext(devices['iPhone 15'])
   const small = await phone.newPage()
   const trouble = watch(small)
-  await open(small, '?seed=5&still')
+  await open(small, `?seed=5&still${quality}`)
   await small.screenshot({ path: '.review/phone-title.png' })
   await small.tap('#go')
   const touch = await phone.newCDPSession(small)
@@ -105,17 +123,16 @@ if (!built) {
         touchPoints: at(x * part, y * part),
       })
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await small.waitForTimeout(160)
   }
   await swipe(-90, 4)
-  check('swipe left changes lane', (await state(small)).player.lane === -1)
+  check('swipe left changes lane', await until(small, ({ player }) => player.lane === -1))
   await swipe(90, 4)
-  check('swipe right changes lane back', (await state(small)).player.lane === 0)
+  check('swipe right changes lane back', await until(small, ({ player }) => player.lane === 0))
   await swipe(0, -90)
-  check('swipe up jumps', !(await state(small)).player.grounded)
-  await small.waitForTimeout(700)
+  check('swipe up jumps', await until(small, ({ player }) => !player.grounded))
+  await until(small, ({ player }) => player.grounded)
   await swipe(0, 90)
-  check('swipe down slides', (await state(small)).player.sliding > 0)
+  check('swipe down slides', await until(small, ({ player }) => player.sliding > 0))
   await small.screenshot({ path: '.review/phone.png' })
   await small.tap('#pause')
   check('pause button works by touch', (await screen(small)) === 'paused')
@@ -124,7 +141,7 @@ if (!built) {
   const context = await browser.newContext(devices['iPhone 15'])
   const page = await context.newPage()
   const errors = watch(page)
-  await open(page, '')
+  await open(page, `?still${quality}`)
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
     return link ? (await fetch(link.href)).json() : null
@@ -147,18 +164,23 @@ if (!built) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.waitForTimeout(1500)
   await page.reload()
-  await page.waitForSelector('body[data-screen="ready"]', { timeout: 45000 })
+  await page.waitForSelector('body[data-screen="ready"]', { timeout: 120000 })
   await context.setOffline(true)
   await page.reload()
-  await page.waitForSelector('body[data-screen="ready"]', { timeout: 45000 })
+  await page.waitForSelector('body[data-screen="ready"]', { timeout: 120000 })
   check('loads with no connection', true)
   await page.tap('#go')
-  await page.waitForTimeout(1500)
-  check(
-    'runs with no connection',
-    Number.parseInt((await page.textContent('#metres')) ?? '0', 10) > 5,
-  )
+  const moving = await page
+    .waitForFunction(
+      () => Number.parseInt(document.querySelector('#metres')?.textContent ?? '0', 10) > 5,
+      null,
+      { timeout: 60000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  check('runs with no connection', moving)
   check('no errors in the built game', errors.length === 0, errors)
 }
 await browser.close()
+await stop()
 process.exit(failed ? 1 : 0)

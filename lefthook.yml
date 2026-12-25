@@ -1,0 +1,7 @@
+assert_lefthook_installed: true
+lefthook: bun run --bun lefthook
+pre-commit:
+  piped: true
+  commands:
+    quick:
+      run: nice -n 15 bun run quick

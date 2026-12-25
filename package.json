@@ -10,8 +10,14 @@
     "preview": "vite preview --port 3011 --strictPort",
     "check": "tsc --noEmit",
     "lint": "biome check .",
-    "format": "biome check --write .",
-    "test": "bun test --parallel=4 src"
+    "format": "biome check --write . && prettier --write lefthook.yml .github/workflows",
+    "test": "bun test --parallel=4 src",
+    "yaml": "bun scripts/yaml.ts && prettier --check lefthook.yml .github/workflows",
+    "quick": "bun run lint && bun run yaml && bun run check",
+    "validate": "bun run quick && bun run test && bun run test:offline",
+    "test:browser": "bun scripts/play.ts",
+    "test:offline": "bun run build && bun scripts/play.ts --built",
+    "prepare": "lefthook install"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.0",
@@ -25,11 +31,15 @@
     "@gltf-transform/cli": "^4.5.1",
     "@types/bun": "^1.5.0",
     "@types/three": "^0.188.0",
+    "lefthook": "^2.3.3",
     "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
-    "wrangler": "^4.177.0"
-  }
+    "wrangler": "^4.177.0",
+    "yaml": "^2.9.1"
+  },
+  "packageManager": "bun@1.4.5"
 }

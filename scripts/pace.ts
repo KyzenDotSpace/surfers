@@ -21,6 +21,7 @@ for (const at of spots.length ? spots : ['300', '640', '1010', '1500']) {
     const times = []
     const gl = document.querySelector('canvas').getContext('webgl2')
     const pixel = new Uint8Array(4)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
     let last = performance.now()
     const end = last + 4000
     const tick = () => {

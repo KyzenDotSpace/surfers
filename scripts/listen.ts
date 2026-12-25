@@ -1,21 +1,6 @@
-import { homedir } from 'node:os'
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser.ts'
 
-const cache = `${homedir()}/Library/Caches/ms-playwright`
-const found = [
-  ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
-]
-  .sort()
-  .at(-1)
-const browser = await chromium.launch({
-  executablePath: process.env.BROWSER_EXECUTABLE ?? `${cache}/${found}`,
-  args: [
-    '--use-angle=metal',
-    '--enable-gpu',
-    '--mute-audio',
-    '--autoplay-policy=no-user-gesture-required',
-  ],
-})
+const browser = await launchBrowser(['--autoplay-policy=no-user-gesture-required'])
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
 await page.addInitScript(() => {
   const connect = AudioNode.prototype.connect

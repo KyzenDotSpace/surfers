@@ -1,26 +1,9 @@
-import { homedir } from 'node:os'
-import { chromium, devices } from 'playwright-core'
+import { devices } from 'playwright-core'
+import { launchBrowser } from './browser.ts'
 
 const [kind = 'desktop', ...spots] = process.argv.slice(2)
 const base = process.env.BASE ?? 'http://localhost:3000'
-const cache = `${homedir()}/Library/Caches/ms-playwright`
-const found = [
-  ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
-]
-  .sort()
-  .at(-1)
-const executablePath = process.env.BROWSER_EXECUTABLE ?? (found ? `${cache}/${found}` : undefined)
-if (!executablePath) throw new Error('Set BROWSER_EXECUTABLE to a headless Chromium')
-const browser = await chromium.launch({
-  executablePath,
-  args: [
-    '--use-angle=metal',
-    '--enable-gpu',
-    '--mute-audio',
-    '--disable-frame-rate-limit',
-    '--disable-gpu-vsync',
-  ],
-})
+const browser = await launchBrowser(['--disable-frame-rate-limit', '--disable-gpu-vsync'])
 const context = await browser.newContext(
   kind === 'phone' ? devices['iPhone 15'] : { viewport: { width: 1920, height: 1080 } },
 )

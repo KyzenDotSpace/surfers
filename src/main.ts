@@ -54,7 +54,7 @@ let magnet = 0
 let elapsed = 0
 let shake = 0
 let height = 0
-let scale = Math.min(devicePixelRatio, fine ? 1.5 : 1.1)
+let scale = Number(query.get('scale')) || Math.min(devicePixelRatio, fine ? 1.5 : 1.1)
 
 const show = (next: Screen) => {
   screen = next

@@ -1,10 +1,10 @@
 import { mkdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { chromium, devices, type Page } from 'playwright-core'
+import { devices, type Page } from 'playwright-core'
 import { createServer, preview } from 'vite'
+import { launchBrowser } from './browser.ts'
 
 const built = process.argv.includes('--built')
-const quality = process.env.CI ? '&quality=low' : ''
+const quality = process.env.CI ? '&quality=low&scale=0.3' : ''
 await mkdir('.review', { recursive: true })
 const serve = async () => {
   if (process.env.BASE) return { base: process.env.BASE, stop: async () => {} }
@@ -18,22 +18,7 @@ const serve = async () => {
   return { base, stop: () => server.close() }
 }
 const { base, stop } = await serve()
-const cache = `${homedir()}/Library/Caches/ms-playwright`
-const found = [
-  ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
-]
-  .sort()
-  .at(-1)
-const executablePath = process.env.BROWSER_EXECUTABLE ?? `${cache}/${found}`
-const browser = await chromium.launch({
-  executablePath,
-  args: [
-    '--use-angle=metal',
-    '--enable-gpu',
-    '--mute-audio',
-    '--autoplay-policy=no-user-gesture-required',
-  ],
-})
+const browser = await launchBrowser(['--autoplay-policy=no-user-gesture-required'])
 let failed = 0
 const check = (name: string, passed: boolean, detail: unknown = '') => {
   if (!passed) failed++
@@ -56,7 +41,7 @@ interface State {
   player: { lane: number; grounded: boolean; sliding: number; distance: number; dead: boolean }
 }
 const state = (page: Page) => page.evaluate('surfers.state()') as Promise<State>
-const until = async (page: Page, test: (now: State) => boolean, limit = 8000) => {
+const until = async (page: Page, test: (now: State) => boolean, limit = 30000) => {
   const end = Date.now() + limit
   while (Date.now() < end) {
     if (test(await state(page))) return true
@@ -66,7 +51,9 @@ const until = async (page: Page, test: (now: State) => boolean, limit = 8000) =>
 }
 
 if (!built) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const page = await browser.newPage({
+    viewport: process.env.CI ? { width: 640, height: 360 } : { width: 1280, height: 720 },
+  })
   const errors = watch(page)
   await open(page, `?seed=5&still${quality}`)
   check('title screen offers a run', await page.locator('#go').isEnabled())
@@ -90,7 +77,7 @@ if (!built) {
   )
   await page.click('#go')
   check('Resume carries on', await until(page, ({ player }) => player.distance > held))
-  await page.waitForSelector('body[data-screen="over"]', { timeout: 90000 })
+  await page.waitForSelector('body[data-screen="over"]', { timeout: 180000 })
   check('running into something ends the run', (await state(page)).player.dead)
   check('the end shows the distance', /^\d+ m$/.test((await page.textContent('#title')) ?? ''))
   await page.waitForTimeout(500)
@@ -174,7 +161,7 @@ if (!built) {
     .waitForFunction(
       () => Number.parseInt(document.querySelector('#metres')?.textContent ?? '0', 10) > 5,
       null,
-      { timeout: 60000 },
+      { timeout: 120000 },
     )
     .then(() => true)
     .catch(() => false)

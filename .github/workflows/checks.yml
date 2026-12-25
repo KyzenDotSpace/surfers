@@ -30,7 +30,7 @@ jobs:
       - run: bun run build
 
   browser:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +38,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bunx playwright-core install chromium-headless-shell
+      - run: bunx playwright-core install --with-deps chromium-headless-shell
       - run: bun run test:browser
       - run: bun run test:offline
       - uses: actions/upload-artifact@v6

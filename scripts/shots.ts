@@ -1,21 +1,9 @@
 import { mkdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser.ts'
 
 const spots = process.argv.slice(2).map(Number)
-const cache = `${homedir()}/Library/Caches/ms-playwright`
-const found = [
-  ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
-]
-  .sort()
-  .at(-1)
-const executablePath = process.env.BROWSER_EXECUTABLE ?? (found ? `${cache}/${found}` : undefined)
-if (!executablePath) throw new Error('Set BROWSER_EXECUTABLE to a headless Chromium')
 await mkdir('.review', { recursive: true })
-const browser = await chromium.launch({
-  executablePath,
-  args: ['--use-angle=metal', '--enable-gpu', '--mute-audio'],
-})
+const browser = await launchBrowser()
 for (const at of spots.length ? spots : [0]) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   page.on('console', (message) => {

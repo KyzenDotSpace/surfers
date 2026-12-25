@@ -1,5 +1,4 @@
-import { homedir } from 'node:os'
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser.ts'
 
 interface Profile {
   nodes: {
@@ -11,23 +10,7 @@ interface Profile {
   timeDeltas: number[]
 }
 const at = process.argv[2] ?? '1500'
-const cache = `${homedir()}/Library/Caches/ms-playwright`
-const found = [
-  ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync({ cwd: cache }),
-]
-  .sort()
-  .at(-1)
-const executablePath = process.env.BROWSER_EXECUTABLE ?? `${cache}/${found}`
-const browser = await chromium.launch({
-  executablePath,
-  args: [
-    '--use-angle=metal',
-    '--enable-gpu',
-    '--mute-audio',
-    '--disable-frame-rate-limit',
-    '--disable-gpu-vsync',
-  ],
-})
+const browser = await launchBrowser(['--disable-frame-rate-limit', '--disable-gpu-vsync'])
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
 await page.goto(`http://localhost:3000/?seed=5&ghost&still&at=${at}`)
 await page.waitForSelector('body[data-screen="ready"]', { timeout: 30000 })

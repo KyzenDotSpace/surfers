@@ -15,7 +15,7 @@ import { Sound } from './sound.ts'
 import { Spray } from './spray.ts'
 import { drone as droneShape } from './structures.ts'
 import { surfacesReady } from './textures.ts'
-import { LANE_WIDTH } from './track.ts'
+import { CHUNK_LENGTH, LANE_WIDTH, ZONE_CHUNKS } from './track.ts'
 import { nightAt, World } from './world.ts'
 
 type Screen = 'loading' | 'ready' | 'running' | 'paused' | 'over'
@@ -68,14 +68,12 @@ const sea = createSea(sky)
 scene.add(world.root, runner.root, sea)
 
 const drone = new THREE.Group()
-drone.add(
-  new THREE.Mesh(
-    droneShape(),
-    inAir(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 })),
-  ),
+const droneBody = new THREE.Mesh(
+  droneShape(),
+  inAir(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 })),
 )
 const beam = new THREE.SpotLight(0xdfeaff, 0, 40, 0.3, 0.5, 1.2)
-drone.add(beam, beam.target)
+drone.add(droneBody, beam, beam.target)
 scene.add(drone)
 
 const drops = fine ? 2600 : 900
@@ -149,6 +147,24 @@ const begin = (distance = 0) => {
   height = 0
   world.reset(Number(query.get('seed') ?? Math.floor(Math.random() * 1e6)))
   world.update(distance, 0, 0, 0, 99)
+}
+
+const prepareZones = async () => {
+  const stage = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType })
+  world.reset(5)
+  for (let zone = 0; zone < 4; zone++) {
+    const distance = zone * ZONE_CHUNKS * CHUNK_LENGTH
+    world.update(distance, 0, 0, 0, 99)
+    camera.position.set(0, 4, 6 - distance)
+    camera.lookAt(0, 1, -distance - 30)
+    sky.update(camera.position, distance, 0, 0)
+    renderer.setRenderTarget(stage)
+    await renderer.compileAsync(scene, camera)
+    renderer.shadowMap.needsUpdate = true
+    renderer.render(scene, camera)
+  }
+  renderer.setRenderTarget(null)
+  stage.dispose()
 }
 
 const launch = () => {
@@ -344,7 +360,7 @@ const frame = (now: number) => {
   }
 
   const hunted = player.stagger > 0 || player.dead
-  drone.visible = hunted
+  droneBody.visible = hunted
   beam.intensity = hunted ? 260 : 0
   if (hunted) {
     drone.position.set(
@@ -392,8 +408,8 @@ const frame = (now: number) => {
 }
 
 await Promise.all([world.load(), runner.load(), surfacesReady()])
+await prepareZones()
 begin(import.meta.env.DEV ? Number(query.get('at') ?? 0) : 0)
-await renderer.compileAsync(scene, camera)
 find('line').textContent = best.value
   ? `Your best run is ${best.value} m`
   : 'Cross the port before the last ship sails'
@@ -404,6 +420,7 @@ if (import.meta.env.DEV)
   Object.assign(window, {
     surfers: {
       scene,
+      programs: () => renderer.info.programs?.map(({ cacheKey }) => cacheKey) ?? [],
       launch,
       state: () => ({
         screen,

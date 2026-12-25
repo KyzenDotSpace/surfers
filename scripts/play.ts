@@ -124,6 +124,31 @@ if (!built) {
   await small.tap('#pause')
   check('pause button works by touch', (await screen(small)) === 'paused')
   check('no errors on a phone', trouble.length === 0, trouble)
+
+  const lap = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  await open(lap, `?seed=11&ghost&still${quality}`)
+  await lap.waitForTimeout(1500)
+  await lap.evaluate(`{
+    window.prepared = new Set(surfers.programs())
+    window.late = 0
+    surfers.launch()
+    const tick = () => {
+      const { player } = surfers.state()
+      player.distance += 20
+      if (Math.floor(player.distance / 300) % 2) player.stagger = 1
+      for (const key of surfers.programs())
+        if (!prepared.has(key)) {
+          prepared.add(key)
+          late++
+        }
+      window.lapped = player.distance > 1900
+      if (!lapped) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }`)
+  await lap.waitForFunction('window.lapped', null, { timeout: 180000 })
+  const late = await lap.evaluate('late')
+  check('a full lap prepares nothing mid-run', late === 0, late)
 } else {
   const context = await browser.newContext(devices['iPhone 15'])
   const page = await context.newPage()

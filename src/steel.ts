@@ -139,7 +139,7 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vFacing;\nvarying float vSeed;',
+        '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vFacing;\nvarying float vSeed;\nvarying vec3 vPanel;\nvarying float vDip;',
       )
       .replace(
         '#include <begin_vertex>',
@@ -150,7 +150,16 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
         #ifdef USE_INSTANCING
         home = instanceMatrix[3].xyz;
         #endif
-        vSeed = fract(sin(dot(floor(home * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);`,
+        vSeed = fract(sin(dot(floor(home * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vec3 panel = normal;
+        if (abs(normal.y) > 0.5) panel = vec3(0.0, sign(normal.y), 0.0);
+        else if (abs(position.x) > 1.13 && abs(normal.x) > 0.3) panel = vec3(sign(normal.x), 0.0, 0.0);
+        else if (abs(normal.z) > 0.5) panel = vec3(0.0, 0.0, sign(normal.z));
+        #ifdef USE_INSTANCING
+        panel = mat3(instanceMatrix) * panel;
+        #endif
+        vPanel = normalMatrix * panel;
+        vDip = color.r;`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -159,6 +168,9 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
         varying vec3 vLocal;
         varying vec3 vFacing;
         varying float vSeed;
+        varying vec3 vPanel;
+        varying float vDip;
+        float merged;
         uniform sampler2D uRust;
         uniform sampler2D uGrain;
         ${kind === 'container' ? 'uniform sampler2D uLetters;' : ''}
@@ -169,6 +181,15 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 facing = abs(vFacing);
+        ${
+          kind === 'container'
+            ? `
+        vec3 sight = normalize(vViewPosition);
+        float slant = max(abs(dot(sight, normalize(vPanel))), 0.04);
+        merged = smoothstep(0.03, 0.12, length(vViewPosition) * length(dFdx(sight)) / slant);
+        diffuseColor.rgb *= mix(1.0, 0.72 / max(vDip, 0.3), merged);`
+            : 'merged = 0.0;'
+        }
         vec2 sheet = facing.y > 0.7 ? vLocal.xz : (facing.x > facing.z ? vLocal.zy : vLocal.xy);
         vec2 shifted = sheet + vSeed * 37.0;
         ${
@@ -205,11 +226,14 @@ export function steelMaterial(kind: 'plain' | 'container', roughness = 0.46) {
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor * (0.72 + 0.5 * specks), 0.86, corroded);
+        roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.8), merged);
         roughnessFactor = mix(roughnessFactor, 0.09, soaked);`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+        vec3 leaning = normalize(normalize(vPanel) + normalize(vViewPosition) * 0.13);
+        normal = normalize(mix(normal, leaning, merged));
         vec3 bumps = texture2D(uGrain, shifted * 0.6).xyz * 2.0 - 1.0;
         normal = normalize(normal + vec3(bumps.xy, 0.0) * 0.12 * (1.0 - soaked));`,
       )

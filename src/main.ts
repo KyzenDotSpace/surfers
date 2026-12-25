@@ -279,7 +279,7 @@ const frame = (now: number) => {
 
   if (running && !player.dead) {
     if (import.meta.env.DEV && query.has('ghost')) player.grace = 1
-    if (query.has('pilot')) {
+    if (import.meta.env.DEV && query.has('pilot')) {
       thinking -= delta
       if (thinking <= 0) {
         thinking = 0.1
@@ -392,7 +392,7 @@ const frame = (now: number) => {
 }
 
 await Promise.all([world.load(), runner.load(), surfacesReady()])
-begin(Number(query.get('at') ?? 0))
+begin(import.meta.env.DEV ? Number(query.get('at') ?? 0) : 0)
 await renderer.compileAsync(scene, camera)
 find('line').textContent = best.value
   ? `Your best run is ${best.value} m`

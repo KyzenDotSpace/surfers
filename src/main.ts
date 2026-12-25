@@ -12,6 +12,7 @@ import { type Action, createPlayer, press, step } from './player.ts'
 import { Runner } from './runner.ts'
 import { createSky } from './sky.ts'
 import { Sound } from './sound.ts'
+import { Spray } from './spray.ts'
 import { drone as droneShape } from './structures.ts'
 import { surfacesReady } from './textures.ts'
 import { LANE_WIDTH } from './track.ts'
@@ -62,7 +63,7 @@ const show = (next: Screen) => {
 
 await document.fonts.load('800 150px "Barlow Condensed"')
 const sky = await createSky(renderer, scene)
-const world = new World(reflection, fine ? 5 : 3)
+const world = new World(reflection, fine ? 5 : 3, sky.uniforms.uBlend)
 const sea = createSea(sky)
 scene.add(world.root, runner.root, sea)
 
@@ -122,6 +123,9 @@ rain.geometry.setAttribute('tail', new THREE.BufferAttribute(tails, 1))
 rain.frustumCulled = false
 rain.layers.set(1)
 scene.add(rain)
+
+const spray = new Spray()
+scene.add(spray.points)
 
 const picture = new Picture(renderer, scene, camera, fine)
 
@@ -263,6 +267,7 @@ let slow = 0
 let calm = 0
 let last = performance.now()
 let thinking = 0
+let indoorNow = 0
 
 const frame = (now: number) => {
   const real = Math.min((now - last) / 1000, 0.25)
@@ -273,6 +278,7 @@ const frame = (now: number) => {
   air.uTime.value = elapsed
 
   if (running && !player.dead) {
+    if (import.meta.env.DEV && query.has('ghost')) player.grace = 1
     if (query.has('pilot')) {
       thinking -= delta
       if (thinking <= 0) {
@@ -285,15 +291,27 @@ const frame = (now: number) => {
     for (let i = 0; i < steps; i++)
       step(player, world.obstaclesNear(player.distance), delta / steps, (event) => {
         sound.event(event)
+        if (event === 'land') spray.burst(player.x, player.y, -player.distance, 44, player.speed)
         if (event === 'crash' || event === 'stumble' || event === 'shield') shake = 1
         if (event === 'crash') finish()
       })
     collect()
     magnet = Math.max(0, magnet - delta)
-    sound.update(delta, player.speed, player.grounded && player.sliding <= 0, player.y > 1)
+    const strode = sound.update(
+      delta,
+      player.speed,
+      player.grounded && player.sliding <= 0,
+      player.y > 1,
+    )
+    const wet = indoorNow < 0.5
+    if (strode && wet) spray.burst(player.x, player.y, -player.distance, 16, player.speed)
+    if (player.sliding > 0 && player.grounded && wet)
+      spray.burst(player.x, player.y, -player.distance - 0.3, 8, player.speed)
   }
 
   const indoor = world.indoorAt(player.distance)
+  indoorNow = indoor
+  spray.update(delta, 1 - sky.uniforms.uBlend.value * 0.75)
   sky.setNight(nightAt(player.distance))
   sky.update(camera.position, player.distance, indoor, delta)
   world.update(player.distance, elapsed, sky.uniforms.uBlend.value, indoor)
@@ -305,8 +323,8 @@ const frame = (now: number) => {
   const tall = camera.aspect < 1
   const ease = idle ? 1 : Math.min(1, delta * (running ? 9 : 2.5))
   if (idle) view.set(1.9 + Math.sin(elapsed * 0.2) * 0.25, 1.25, 3.7)
-  else if (player.dead) view.set(player.x * 0.6 + 1.6, height + 2, 4.4)
-  else view.set(player.x * 0.72, height + (tall ? 3.5 : 2.85), tall ? 6 : 4.9)
+  else if (player.dead) view.set(player.x * 0.9, height + 2.9, 4.6)
+  else view.set(player.x * 0.72, height + (tall ? 2.95 : 2.85), 4.9)
   camera.position.x += (view.x - camera.position.x) * ease
   camera.position.y += (view.y - camera.position.y) * ease
   camera.position.z =
@@ -319,7 +337,7 @@ const frame = (now: number) => {
     height + (idle ? 1.3 : player.dead ? 0.6 : 1.25),
     -player.distance - (idle ? 2 : player.dead ? 0.5 : 7),
   )
-  const wide = (tall ? 68 : 56) + (running ? (player.speed - 12) * 0.75 : 0)
+  const wide = (tall ? 66 : 56) + (running ? (player.speed - 12) * 0.75 : 0)
   if (Math.abs(camera.fov - wide) > 0.05) {
     camera.fov += (wide - camera.fov) * Math.min(1, delta * 3)
     camera.updateProjectionMatrix()
@@ -385,6 +403,7 @@ renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV)
   Object.assign(window, {
     surfers: {
+      scene,
       launch,
       state: () => ({
         screen,

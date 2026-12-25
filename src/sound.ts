@@ -15,7 +15,7 @@ export class Sound {
     }
     const context = new AudioContext()
     const out = context.createGain()
-    out.gain.value = 0.5
+    out.gain.value = 1.35
     out.connect(context.createDynamicsCompressor()).connect(context.destination)
     const hiss = context.createBuffer(1, context.sampleRate * 3, context.sampleRate)
     const data = hiss.getChannelData(0)
@@ -113,13 +113,15 @@ export class Sound {
     }
   }
 
-  update(delta: number, speed: number, onFoot: boolean, metal: boolean) {
+  update(delta: number, speed: number, onFoot: boolean, metal: boolean): boolean {
     const { context } = this
-    if (!context) return
+    let strode = false
+    if (!context) return strode
     if (onFoot) {
       this.foot += delta * (0.62 + speed * 0.045) * 2.73
       if (this.foot >= 1) {
         this.foot %= 1
+        strode = true
         this.burst(metal ? 620 : 300, 0.09, metal ? 0.5 : 0.36, 'lowpass')
         if (metal) this.tone(190, 120, 0.12, 0.09, 'triangle')
         else this.burst(3400, 0.12, 0.07)
@@ -138,5 +140,6 @@ export class Sound {
       this.beat++
       this.next += pace
     }
+    return strode
   }
 }

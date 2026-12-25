@@ -143,6 +143,16 @@ export function shipHull(length: number) {
   build.box([8, 9, 8], [0, 40, aft + 9], BLUE)
   for (let y = 15; y < 35; y += 3) build.box([27.2, 0.9, 9], [0, y, aft], 0x11181c)
   build.tube([0, 38, aft - 2], [0, 50, aft - 2], 0.3, 0xc9ccc8)
+  for (const y of [3.4, 5.6, 7.8, 10])
+    build.box([0.05, 0.05, length * 0.72], [-15.06 - y * 0.012, y, length * 0.04], 0x1a3247)
+  for (let z = -length * 0.31; z < length * 0.4; z += 7.5)
+    build.box([0.05, 9.6, 0.06], [-15.12, 6.6, z], 0x1a3247)
+  build.box([0.16, 0.34, length * 0.8], [-15.4, 12.9, length * 0.03], 0xc9ccc8)
+  for (let z = -length * 0.28; z < length * 0.38; z += 15) {
+    build.box([0.2, 0.7, 1.5], [-15.25, 12.1, z], 0x0a0c0e)
+    build.tube([-15.2, 12, z], [-18.75, 2.1, z - 9], 0.06, 0xb9ab86)
+    build.tube([-15.2, 12, z + 0.4], [-18.75, 2.1, z + 11], 0.06, 0xb9ab86)
+  }
   for (let z = -length * 0.4; z < length * 0.45; z += 2.4)
     build.box([0.05, 1.1, 0.05], [-15.2, 13.4, z], 0xc9ccc8)
   for (const y of [13.4, 13.95])
@@ -196,8 +206,54 @@ export function shedFrame(first: boolean, last: boolean) {
       build.add(panel, 0x5b6164)
     }
     build.box([0.08, tall + 0.4, long], [side * (wide + 0.3), (tall + 0.4) / 2, 0], 0x56605f)
-    for (let z = -long / 2; z < long / 2; z += 0.5)
-      build.box([0.06, tall + 0.4, 0.22], [side * (wide + 0.24), (tall + 0.4) / 2, z], 0x65706e)
+    for (let z = -long / 2 + 0.15; z < long / 2; z += 0.3)
+      build.box(
+        [0.09, tall - 1.7, 0.13],
+        [side * (wide + 0.22), 1.9 + (tall - 1.7) / 2, z],
+        0x748079,
+      )
+    build.box([0.5, 1.9, long], [side * (wide + 0.15), 0.95, 0], CONCRETE)
+    build.box([0.54, 0.1, long], [side * (wide + 0.15), 1.92, 0], YELLOW)
+    for (const y of [4.4, 7]) build.box([0.16, 0.2, long], [side * (wide + 0.12), y, 0], GREY)
+    build.tube(
+      [side * (wide - 0.35), 8.2, -long / 2],
+      [side * (wide - 0.35), 8.2, long / 2],
+      0.13,
+      0x8c2a20,
+    )
+    build.tube(
+      [side * (wide - 0.3), 7.8, -long / 2],
+      [side * (wide - 0.3), 7.8, long / 2],
+      0.06,
+      GREY,
+    )
+    build.box([0.3, 0.08, long], [side * (wide - 0.5), 8.75, 0], 0x4b5053)
+    for (const z of [-18.75, 11.25]) {
+      build.box([0.2, 5.3, 5.6], [side * (wide - 0.12), 2.65, z], 0x2f4a57)
+      for (let y = 0.2; y < 5.2; y += 0.28)
+        build.box([0.06, 0.12, 5.3], [side * (wide - 0.24), y, z], 0x3e6070)
+      for (const d of [-2.9, 2.9])
+        build.box([0.34, 5.5, 0.26], [side * (wide - 0.14), 2.75, z + d], YELLOW)
+      build.box([0.46, 0.5, 6.1], [side * (wide - 0.14), 5.55, z], DARK)
+    }
+    for (const z of [-3.75, 26.25]) {
+      for (const d of [-3, 0, 3])
+        for (const x of [wide - 0.6, wide - 1.8])
+          build.box([0.1, 5.2, 0.1], [side * x, 2.6, z + d], 0x274b7a)
+      for (const y of [1.7, 3.4, 5.1]) {
+        for (const x of [wide - 0.6, wide - 1.8])
+          build.box([0.06, 0.14, 6.1], [side * x, y, z], 0xc4601a)
+        build.box([1.2, 0.04, 6], [side * (wide - 1.2), y + 0.09, z], 0x8a7a5e)
+        for (let n = 0; n < 5; n++) {
+          const size = 0.72 + ((n * 7 + Math.round(y * 3)) % 5) * 0.09
+          build.box(
+            [0.95, size, 1],
+            [side * (wide - 1.2), y + 0.12 + size / 2, z - 2.35 + n * 1.18],
+            [0x9a7748, 0x86663c, 0xa9b0ae, 0x7c5a36, 0x35506a][(n + Math.round(y)) % 5] as number,
+          )
+        }
+      }
+    }
     for (const x of [0.2, 0.5, 0.8])
       build.box([0.12, 0.2, long], [side * wide * x, roof - x * 3.1 - 0.05, 0], GREY)
   }
@@ -286,10 +342,13 @@ export function hazardBeam() {
   const pieces = 9
   for (let i = 0; i < pieces; i++) {
     const wide = 2.5 / pieces
-    build.box([wide, 0.5, 0.3], [-1.25 + wide * (i + 0.5), 1.42, 0], i % 2 ? 0x141414 : 0xd99a12)
+    build.box([wide, 0.44, 0.24], [-1.25 + wide * (i + 0.5), 1.42, 0], i % 2 ? 0x141414 : 0xd99a12)
   }
   build.box([2.6, 0.12, 0.36], [0, 1.72, 0], GREY)
-  build.box([2.4, 0.5, 0.05], [0, 2.02, 0], 0xb7bab8)
+  for (let x = -1.2; x < 1.1; x += 0.4) {
+    build.girder([x, 1.76, 0], [x + 0.2, 2.28, 0], 0.045, GREY)
+    build.girder([x + 0.2, 2.28, 0], [x + 0.4, 1.76, 0], 0.045, GREY)
+  }
   build.box([2.6, 0.1, 0.24], [0, 2.32, 0], GREY)
   return build.done()
 }
@@ -408,14 +467,32 @@ export function drone() {
 export function skyline(seed: number) {
   const build = new Build()
   const roll = random(seed)
-  for (let i = 0; i < 90; i++) {
-    const x = (roll() - 0.5) * 1100
-    const tall = 18 + roll() ** 3 * 120
-    build.box([14 + roll() * 26, tall, 14], [x, tall / 2 - 4, -roll() * 120], 0x3a4048)
+  for (let i = 0; i < 120; i++) {
+    const x = (roll() - 0.5) * 1300
+    const middle = Math.exp(-((x + 90) ** 2) / 60000)
+    const tall = 14 + roll() * 26 + roll() ** 2 * 120 * middle
+    const wide = 13 + roll() * 20
+    const z = -roll() * 150
+    build.box([wide, tall, wide], [x, tall / 2 - 4, z], 0x3a4048)
+    if (tall > 45) {
+      const step = tall * (0.12 + roll() * 0.16)
+      build.box([wide * 0.68, step, wide * 0.68], [x, tall + step / 2 - 4, z], 0x3a4048)
+      if (roll() < 0.6)
+        build.box([wide * 0.36, step * 0.6, wide * 0.36], [x, tall + step * 1.3 - 4, z], 0x3a4048)
+      if (roll() < 0.5) build.box([0.7, 18, 0.7], [x, tall + step * 1.6 + 4, z], 0x3a4048)
+    } else {
+      build.box([wide * 0.3, 3, wide * 0.3], [x + wide * 0.2, tall - 2.5, z], 0x3a4048)
+    }
   }
+  return build.done()
+}
+
+export function farCranes(seed: number) {
+  const build = new Build()
+  const roll = random(seed)
   for (let i = 0; i < 9; i++) {
     const x = (roll() - 0.5) * 760
-    const z = 60 + roll() * 50
+    const z = roll() * 50
     for (const d of [-5, 5]) build.box([1.6, 46, 1.6], [x + d, 20, z], 0x55595c)
     build.box([64, 2, 2], [x + 12, 43, z], 0x55595c)
     build.girder([x - 5, 43, z], [x, 62, z], 1.2, 0x55595c)

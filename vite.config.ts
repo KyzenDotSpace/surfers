@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Surfers',
         short_name: 'Surfers',
@@ -17,10 +17,14 @@ export default defineConfig({
         background_color: '#0b0f13',
         theme_color: '#0b0f13',
         categories: ['games'],
-        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,webp,glb,hdr,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,hdr,woff2}'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
     }),

@@ -13,6 +13,7 @@ export class Runner {
   private readonly clips = new Map<string, THREE.AnimationAction>()
   private current: Clip | null = null
   private lean = 0
+  private thrown = 0
 
   async load() {
     const { scene, animations } = await prepareLoader().loadAsync(courierUrl)
@@ -65,7 +66,10 @@ export class Runner {
     this.mixer.update(delta)
     const drift = running && !player.dead ? player.lane * LANE_WIDTH - player.x : 0
     this.lean += (THREE.MathUtils.clamp(drift, -1.6, 1.6) - this.lean) * Math.min(1, delta * 14)
-    this.root.position.set(player.x, player.y, -player.distance)
+    this.thrown = player.dead ? Math.min(1, this.thrown + delta * 2) : 0
+    const back = 1 - (1 - this.thrown) ** 3
+    const hop = Math.sin(this.thrown * Math.PI) * 0.28
+    this.root.position.set(player.x, player.y + hop, -player.distance + back * 1.5)
     this.root.rotation.set(
       running && player.grounded && player.sliding <= 0 ? -0.09 : 0,
       -this.lean * 0.24,

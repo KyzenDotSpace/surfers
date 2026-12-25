@@ -12,7 +12,7 @@ import tyreUrl from './assets/props/tyre.glb?url'
 import { inAir } from './atmosphere.ts'
 import { createGroundMaterial, type Reflection } from './ground.ts'
 import { BARRIER_HEIGHT, span } from './player.ts'
-import { containerGeometry, steelMaterial } from './steel.ts'
+import { containerGeometry, steelMaterial, towerMaterial } from './steel.ts'
 import * as shapes from './structures.ts'
 import {
   buildChunk,
@@ -73,6 +73,24 @@ function glowTexture() {
   return new THREE.CanvasTexture(canvas)
 }
 
+function shipName() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2048
+  canvas.height = 256
+  const pen = canvas.getContext('2d')
+  if (!pen) throw new Error('Canvas is unavailable')
+  pen.fillStyle = '#d8dad4'
+  pen.font = '800 230px "Barlow Condensed", sans-serif'
+  pen.textAlign = 'center'
+  pen.textBaseline = 'middle'
+  pen.letterSpacing = '36px'
+  pen.fillText('OSTARA MERIDIAN', 1024, 136, 2000)
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  return inAir(new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.6 }))
+}
+
 export class World {
   readonly root = new THREE.Group()
   readonly loaded = new Map<number, Loaded>()
@@ -82,6 +100,7 @@ export class World {
   private readonly ground: THREE.Material
   private readonly containers: THREE.InstancedMesh
   private readonly distant: THREE.InstancedMesh
+  private readonly blockers: THREE.InstancedMesh
   private readonly pods: THREE.InstancedMesh
   private readonly nuts: THREE.InstancedMesh
   private readonly lights: THREE.PointLight[]
@@ -96,16 +115,27 @@ export class World {
   private readonly shapes: Record<string, THREE.BufferGeometry>
   private readonly pickupMeshes: Record<'magnet' | 'helmet', THREE.InstancedMesh>
   private readonly skyline: THREE.Mesh
+  private readonly namePlate = new THREE.PlaneGeometry(40, 5)
+  private readonly nameMaterial = shipName()
   private readonly props = new Map<string, { mesh: THREE.InstancedMesh; own: THREE.Matrix4 }[]>()
   private readonly sizes = new Map<string, THREE.Vector3>()
 
-  constructor(reflection: Reflection, ahead: number) {
+  constructor(reflection: Reflection, ahead: number, night: { value: number }) {
     this.ahead = ahead
     this.ground = createGroundMaterial(reflection)
     this.containers = new THREE.InstancedMesh(containerGeometry(), steelMaterial('container'), 900)
     this.distant = new THREE.InstancedMesh(
       containerGeometry(CONTAINER_LENGTH, false),
       this.containers.material,
+      900,
+    )
+    this.blockers = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.24, CONTAINER_HEIGHT - 0.2, CONTAINER_LENGTH - 0.2).translate(
+        0,
+        CONTAINER_HEIGHT / 2,
+        0,
+      ),
+      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
       900,
     )
     this.pods = new THREE.InstancedMesh(shapes.tetrapod(), this.steel, 700)
@@ -126,6 +156,7 @@ export class World {
     for (const mesh of [
       this.containers,
       this.distant,
+      this.blockers,
       this.pods,
       this.nuts,
       ...Object.values(this.pickupMeshes),
@@ -135,6 +166,9 @@ export class World {
       shadowed(mesh)
       this.root.add(mesh)
     }
+    this.containers.castShadow = false
+    this.distant.castShadow = false
+    this.blockers.receiveShadow = false
     this.shapes = {
       yardCrane: shapes.yardCrane(),
       shipCrane: shapes.shipCrane(),
@@ -175,7 +209,11 @@ export class World {
       fragmentShader:
         'varying vec2 vAt; uniform vec3 uColor; void main() { float edge = smoothstep(0.0, 0.3, vAt.x) * smoothstep(1.0, 0.7, vAt.x); gl_FragColor = vec4(uColor * edge * pow(vAt.y, 1.6), 1.0); }',
     })
-    this.skyline = new THREE.Mesh(shapes.skyline(4), this.steel)
+    this.skyline = new THREE.Mesh(shapes.skyline(4), towerMaterial(night))
+    const cranes = new THREE.Mesh(shapes.farCranes(4), this.steel)
+    cranes.position.z = 90
+    cranes.frustumCulled = false
+    this.skyline.add(cranes)
     this.skyline.frustumCulled = false
     this.root.add(this.glow, this.skyline)
   }
@@ -201,6 +239,12 @@ export class World {
           const material = node.material as THREE.MeshStandardMaterial
           if (!known.has(material)) {
             material.roughness *= 0.7
+            if (material instanceof THREE.MeshPhysicalMaterial && material.transmission > 0) {
+              material.transmission = 0
+              material.transparent = false
+              material.emissive.copy(LAMP_COLOR)
+              material.emissiveIntensity = 2.4
+            }
             known.set(material, inAir(material))
           }
         })
@@ -318,6 +362,10 @@ export class World {
       if (within % 4 === 1) {
         const ship = this.shape('ship', 26.5, -1.4, middle - 80)
         group.add(ship)
+        const name = new THREE.Mesh(this.namePlate, this.nameMaterial)
+        name.position.set(11.05, 7.6, middle - 80 + 52)
+        name.rotation.y = -Math.PI / 2
+        group.add(name)
         for (let bay = 0; bay < 8; bay++)
           for (let column = 0; column < 10; column++) {
             const tall = 1 + Math.floor(roll() * 5)
@@ -464,6 +512,7 @@ export class World {
   private refresh(index: number) {
     let boxes = 0
     let far = 0
+    let all = 0
     let stones = 0
     const lamps: number[] = []
     const tint = new THREE.Color()
@@ -475,6 +524,7 @@ export class World {
           (matrix.elements[13] ?? 0) < 9
         const mesh = close ? this.containers : this.distant
         const slot = close ? boxes++ : far++
+        if (all < 900 && entry.chunk.index <= index + 2) this.blockers.setMatrixAt(all++, matrix)
         if (slot >= 900) continue
         mesh.setMatrixAt(slot, matrix)
         mesh.setColorAt(slot, tint.setHex(color))
@@ -485,7 +535,7 @@ export class World {
     const used = new Map<string, number>()
     const placed = new THREE.Matrix4()
     for (const entry of this.loaded.values())
-      for (const { name, matrix } of entry.props) {
+      for (const { name, matrix } of entry.chunk.index <= index + 3 ? entry.props : []) {
         const slot = used.get(name) ?? 0
         if (slot >= 260) continue
         used.set(name, slot + 1)
@@ -499,6 +549,8 @@ export class World {
       }
     this.containers.count = Math.min(boxes, 900)
     this.distant.count = Math.min(far, 900)
+    this.blockers.count = all
+    this.blockers.instanceMatrix.needsUpdate = true
     this.distant.instanceMatrix.needsUpdate = true
     if (this.distant.instanceColor) this.distant.instanceColor.needsUpdate = true
     this.pods.count = stones

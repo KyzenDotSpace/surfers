@@ -348,3 +348,38 @@ export function containerGeometry(
   build.box([width - 0.1, 0.03, length - 0.1], [0, 0.13, 0], 0x333333)
   return build.done()
 }
+
+export function towerMaterial(night: { value: number }) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })
+  return inAir(material, 'tower', (shader) => {
+    shader.uniforms.uBlend = night
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vFacing;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvLocal = position;\nvFacing = normal;',
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vFacing;\nuniform float uBlend;',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec2 wall = vec2(abs(vFacing.x) > 0.5 ? vLocal.z : vLocal.x, vLocal.y) / vec2(1.9, 3.1);
+        vec2 room = floor(wall);
+        vec2 pane = fract(wall);
+        float glass = step(0.16, pane.x) * step(pane.x, 0.84) * step(0.24, pane.y) * step(pane.y, 0.8);
+        glass *= step(abs(vFacing.y), 0.5);
+        float block = hash21(floor(vLocal.xz / 40.0));
+        float used = step(0.62 + block * 0.2, hash21(room + block * 91.0));
+        vec3 glow = mix(vec3(1.0, 0.62, 0.3), vec3(0.75, 0.86, 1.0), step(0.72, hash21(room * 1.7 + 4.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.12, 0.15), glass);
+        totalEmissiveRadiance += glow * glass * used * (0.05 + 1.5 * uBlend) * (0.4 + hash21(room + 9.0));`,
+      )
+  })
+}

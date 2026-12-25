@@ -34,7 +34,7 @@ const watch = (page: Page) => {
 }
 const screen = (page: Page) => page.evaluate(() => document.body.dataset.screen)
 const open = async (page: Page, search: string) => {
-  await page.goto(`${base}/${search}`)
+  await page.goto(`${base}/${search}`, { timeout: 120000 })
   await page.waitForSelector('body[data-screen="ready"]', { timeout: 120000 })
 }
 interface State {
@@ -93,6 +93,7 @@ if (!built) {
     /best run is \d+ m/.test((await page.textContent('#line')) ?? ''),
   )
   check('no errors on desktop', errors.length === 0, errors)
+  await page.close()
 
   const phone = await browser.newContext(devices['iPhone 15'])
   const small = await phone.newPage()
@@ -124,6 +125,7 @@ if (!built) {
   await small.tap('#pause')
   check('pause button works by touch', (await screen(small)) === 'paused')
   check('no errors on a phone', trouble.length === 0, trouble)
+  await phone.close()
 
   const lap = await browser.newPage({ viewport: { width: 640, height: 360 } })
   await open(lap, `?seed=11&ghost&still${quality}`)
